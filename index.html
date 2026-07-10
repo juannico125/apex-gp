@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<!-- ===== SEO base (módulo shared/seo-head.html, adaptado a demo) ===== -->
+<title>APEX/GP · Demo de web animada con scroll — Protopito</title>
+<meta name="description" content="Sitio de una página con animación cuadro a cuadro controlada por scroll: el video avanza mientras deslizas. Nítido y ligero en cualquier dispositivo. Demo de Protopito, páginas web para negocios de Popayán.">
+
+<meta property="og:type" content="website">
+<meta property="og:title" content="APEX/GP · Web animada con scroll">
+<meta property="og:description" content="Deslizas y el carro acelera: animación cuadro a cuadro en canvas. Demo de Protopito — así de vivo se puede ver tu negocio.">
+<meta property="og:image" content="https://raw.githubusercontent.com/juannico125/apex-gp/main/frames/f_075.webp">
+<meta property="og:locale" content="es_CO">
+<meta name="theme-color" content="#08070A">
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "CreativeWork",
+  "name": "APEX/GP — Demo de web animada con scroll",
+  "creator": { "@type": "Organization", "name": "Protopito", "url": "https://protopito.com" },
+  "about": "Animación de secuencia de fotogramas en canvas controlada por scroll",
+  "inLanguage": "es-CO"
+}
+</script>
+<!-- ===== fin SEO base ===== -->
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:ital,wght@0,400;0,600;1,800;1,900&family=Archivo+Black&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --negro:#08070A;
+    --blanco:#F4F2EF;
+    --naranja:#FF5A00;
+    --naranja-2:#FFB25C;
+    --gris:#8E8A85;
+    --ease:cubic-bezier(.16,1,.3,1);
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html,body{background:var(--negro);}
+  body{color:var(--blanco);font-family:'Archivo',-apple-system,sans-serif;overflow-x:hidden;}
+  ::selection{background:var(--naranja);color:var(--negro);}
+  a{color:inherit;text-decoration:none;}
+
+  /* ================= LOADER ================= */
+  #loader{
+    position:fixed;inset:0;z-index:100;background:var(--negro);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    transition:opacity .6s var(--ease);
+  }
+  #loader.oculto{opacity:0;pointer-events:none;}
+  .loader-logo{font-family:'Archivo Black',sans-serif;font-style:italic;font-size:1.6rem;letter-spacing:-.03em;margin-bottom:28px;}
+  .loader-logo span{color:var(--naranja);}
+  .barra{width:220px;height:2px;background:#211d1a;overflow:hidden;}
+  .barra i{display:block;height:100%;width:0%;background:linear-gradient(90deg,var(--naranja),var(--naranja-2));transition:width .2s linear;}
+  .loader-pct{margin-top:16px;font-size:.66rem;letter-spacing:.3em;color:var(--gris);font-variant-numeric:tabular-nums;}
+
+  /* ================= NAV ================= */
+  nav{position:fixed;top:0;left:0;right:0;z-index:50;display:flex;justify-content:space-between;align-items:center;padding:20px 4vw;mix-blend-mode:difference;}
+  .logo{font-family:'Archivo Black',sans-serif;font-style:italic;font-size:1.3rem;letter-spacing:-.03em;}
+  .logo span{color:var(--naranja);}
+  nav .tag{font-size:.68rem;letter-spacing:.3em;text-transform:uppercase;color:var(--gris);}
+
+  /* ================= SCROLL HERO ================= */
+  #scrollHero{height:520vh;position:relative;}
+  .sticky{position:sticky;top:0;height:100vh;overflow:hidden;background:var(--negro);}
+  #canvas{position:absolute;inset:0;width:100%;height:100%;display:block;}
+  .velo{position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg, rgba(8,7,10,.35) 0%, transparent 30%, transparent 62%, rgba(8,7,10,.55) 100%);}
+
+  .hud{position:absolute;right:4vw;bottom:5vh;z-index:6;text-align:right;pointer-events:none;}
+  .hud .kmh{font-family:'Archivo Black',sans-serif;font-style:italic;font-size:clamp(3rem,7vw,6rem);line-height:.9;letter-spacing:-.04em;font-variant-numeric:tabular-nums;color:var(--blanco);}
+  .hud .unidad{font-size:.7rem;letter-spacing:.4em;text-transform:uppercase;color:var(--naranja);display:block;margin-top:8px;font-weight:600;}
+  .hud .marcha{position:absolute;right:0;top:-2.2em;font-size:.75rem;letter-spacing:.3em;color:var(--gris);font-variant-numeric:tabular-nums;}
+
+  .beat{position:absolute;left:4vw;top:50%;transform:translateY(-50%);z-index:5;max-width:620px;opacity:0;pointer-events:none;will-change:opacity,transform;}
+  .beat .eyebrow{font-size:.66rem;letter-spacing:.4em;text-transform:uppercase;color:var(--naranja);font-weight:600;display:block;margin-bottom:18px;}
+  .beat h1,.beat h2{font-family:'Archivo',sans-serif;font-weight:900;font-style:italic;font-size:clamp(2.6rem,6.5vw,5.6rem);line-height:.95;letter-spacing:-.03em;text-transform:uppercase;}
+  .beat h1 em,.beat h2 em{font-style:italic;background:linear-gradient(90deg,var(--naranja),var(--naranja-2));-webkit-background-clip:text;background-clip:text;color:transparent;}
+  .beat p{margin-top:20px;font-size:clamp(.95rem,1.3vw,1.1rem);font-weight:400;color:#C9C4BE;line-height:1.7;max-width:44ch;}
+
+  .cue{position:absolute;bottom:4vh;left:50%;transform:translateX(-50%);z-index:6;font-size:.6rem;letter-spacing:.4em;text-transform:uppercase;color:var(--gris);animation:cue 2.2s ease-in-out infinite;pointer-events:none;}
+  @keyframes cue{0%,100%{opacity:.3;}50%{opacity:1;}}
+  #progreso{position:fixed;bottom:0;left:0;height:3px;width:0%;z-index:60;background:linear-gradient(90deg,var(--naranja),var(--naranja-2));}
+
+  /* ================= POST-HERO ================= */
+  section.contenido{position:relative;z-index:10;background:var(--negro);padding:16vh 4vw;}
+  .grid-specs{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:1px;background:#1d1a17;border:1px solid #1d1a17;max-width:1200px;margin:9vh auto 0;}
+  .spec{background:var(--negro);padding:44px 34px;transition:background .4s;}
+  .spec:hover{background:#0f0d10;}
+  .spec b{font-family:'Archivo Black',sans-serif;font-style:italic;font-size:clamp(2.2rem,4vw,3.4rem);letter-spacing:-.03em;display:block;line-height:1;}
+  .spec b i{font-style:italic;font-size:.45em;color:var(--naranja);}
+  .spec span{display:block;margin-top:14px;font-size:.68rem;letter-spacing:.26em;text-transform:uppercase;color:var(--gris);line-height:1.8;}
+  .titulo-seccion{max-width:1200px;margin:0 auto;}
+  .titulo-seccion .eyebrow{font-size:.66rem;letter-spacing:.4em;text-transform:uppercase;color:var(--naranja);font-weight:600;display:block;margin-bottom:16px;}
+  .titulo-seccion h2{font-weight:900;font-style:italic;text-transform:uppercase;font-size:clamp(2rem,4.6vw,4rem);line-height:.98;letter-spacing:-.03em;}
+
+  footer{position:relative;z-index:10;background:var(--negro);border-top:1px solid #1d1a17;padding:44px 4vw;display:flex;justify-content:space-between;flex-wrap:wrap;gap:14px;font-size:.66rem;letter-spacing:.24em;text-transform:uppercase;color:var(--gris);}
+  footer b{color:var(--naranja);font-weight:600;}
+
+  @media(prefers-reduced-motion:reduce){
+    #scrollHero{height:100vh;}
+    .beat{position:static;opacity:1!important;transform:none!important;max-width:none;padding:20vh 4vw 0;}
+    .cue,#progreso,.hud{display:none;}
+  }
+  @media(max-width:640px){.beat{left:6vw;right:6vw;}.hud{bottom:12vh;}}
+
+  /* ===== WhatsApp flotante (módulo shared/whatsapp-float.html) ===== */
+  .wa-float{position:fixed;bottom:24px;right:24px;z-index:70;display:flex;align-items:center;gap:10px;background:#25D366;color:#fff;text-decoration:none;font-weight:700;font-size:15px;font-family:'Archivo',sans-serif;padding:13px 18px;border-radius:999px;box-shadow:0 10px 30px -8px rgba(37,211,102,.6);transition:transform .15s,box-shadow .15s}
+  .wa-float:hover{transform:translateY(-2px);box-shadow:0 14px 34px -8px rgba(37,211,102,.7)}
+  .wa-float svg{width:22px;height:22px;flex:none}
+  @media (max-width:560px){ .wa-float span{display:none} .wa-float{padding:15px;bottom:18px;right:18px} }
+</style>
+</head>
+<body>
+
+<div id="loader">
+  <div class="loader-logo">APEX<span>/GP</span></div>
+  <div class="barra"><i id="barraFill"></i></div>
+  <div class="loader-pct" id="loaderPct">CARGANDO · 0%</div>
+</div>
+
+<nav>
+  <div class="logo">APEX<span>/GP</span></div>
+  <div class="tag">Canvas frame-sequence · demo</div>
+</nav>
+
+<div id="progreso"></div>
+
+<section id="scrollHero">
+  <div class="sticky">
+    <canvas id="canvas"></canvas>
+    <div class="velo"></div>
+
+    <div class="beat" data-a="0.00" data-b="0.16">
+      <span class="eyebrow">Apex GP · Temporada 2026</span>
+      <h1>De cero<br>a <em>doscientos.</em></h1>
+      <p>Desliza. Tú controlas el tiempo — cada centímetro de scroll es un cuadro de la salida.</p>
+    </div>
+    <div class="beat" data-a="0.24" data-b="0.42">
+      <span class="eyebrow">Aerodinámica</span>
+      <h2>El aire no se<br>atraviesa. <em>Se corta.</em></h2>
+      <p>El alerón trasero genera 750 kg de carga a velocidad punta. Estás pasando a través de él ahora mismo.</p>
+    </div>
+    <div class="beat" data-a="0.50" data-b="0.68">
+      <span class="eyebrow">Trazada</span>
+      <h2>La curva ya<br>te <em>está esperando.</em></h2>
+      <p>Elevación, visión de pista, punto de frenado. El piloto decide 400 metros antes que tú parpadees.</p>
+    </div>
+    <div class="beat" data-a="0.78" data-b="1">
+      <span class="eyebrow">La última luz</span>
+      <h2>Hacia el<br><em>atardecer.</em></h2>
+      <p>Cada vuelta termina donde muere el sol. Mañana volvemos a empezar de cero.</p>
+    </div>
+
+    <div class="hud">
+      <div class="marcha" id="marcha">N</div>
+      <div class="kmh" id="kmh">000</div>
+      <span class="unidad">km/h</span>
+    </div>
+
+    <div class="cue">Desliza para acelerar</div>
+  </div>
+</section>
+
+<section class="contenido">
+  <div class="titulo-seccion">
+    <span class="eyebrow">Ficha técnica</span>
+    <h2>Números que no<br>necesitan adjetivos.</h2>
+  </div>
+  <div class="grid-specs">
+    <div class="spec"><b>2.1<i>s</i></b><span>0 – 100 km/h</span></div>
+    <div class="spec"><b>340<i>km/h</i></b><span>Velocidad punta</span></div>
+    <div class="spec"><b>750<i>kg</i></b><span>Carga aerodinámica</span></div>
+    <div class="spec"><b>15.000<i>rpm</i></b><span>Régimen máximo</span></div>
+    <div class="spec"><b>798<i>kg</i></b><span>Peso mínimo reglamentario</span></div>
+    <div class="spec"><b>5.5<i>g</i></b><span>Fuerza lateral en curva</span></div>
+  </div>
+</section>
+
+<footer>
+  <div><b>APEX/GP</b> · Demo de web animada con scroll</div>
+  <div>Hecho por <b>Protopito</b> · Páginas web para Popayán</div>
+</footer>
+
+<!-- ===== WhatsApp flotante (módulo shared/whatsapp-float.html) ===== -->
+<a class="wa-float" id="waFloat" href="#" target="_blank" rel="noopener" aria-label="Escríbenos por WhatsApp">
+  <svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="M16 3C9.4 3 4 8.4 4 15c0 2.1.6 4.2 1.6 6L4 29l8.2-1.6c1.7.9 3.7 1.4 5.8 1.4 6.6 0 12-5.4 12-12S22.6 3 16 3zm0 21.8c-1.8 0-3.6-.5-5.1-1.4l-.4-.2-4.9.9.9-4.7-.2-.4c-1-1.6-1.5-3.4-1.5-5.3 0-5.6 4.5-10.1 10.1-10.1S26.1 9.4 26.1 15 21.6 24.8 16 24.8zm5.6-7.5c-.3-.2-1.8-.9-2.1-1-.3-.1-.5-.2-.7.2-.2.3-.8 1-1 1.2-.2.2-.4.2-.7.1-.3-.2-1.3-.5-2.5-1.5-.9-.8-1.5-1.8-1.7-2.1-.2-.3 0-.5.1-.6.1-.1.3-.4.5-.6.1-.2.2-.3.3-.5.1-.2 0-.4 0-.6-.1-.2-.7-1.7-1-2.3-.3-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.5s1.1 2.9 1.2 3.1c.2.2 2.1 3.2 5.1 4.5.7.3 1.3.5 1.7.6.7.2 1.4.2 1.9.1.6-.1 1.8-.7 2-1.5.3-.7.3-1.4.2-1.5-.1-.2-.3-.2-.6-.4z"/></svg>
+  <span>Quiero una web así</span>
+</a>
+<script>
+  (function () {
+    // CONFIG ------------------------------------------------------
+    var WA_NUMERO  = '573118217060'; // WhatsApp de Protopito
+    var WA_MENSAJE = 'Hola Protopito 👋, vi la demo animada (APEX/GP) y quiero una web así para mi negocio.';
+    // -------------------------------------------------------------
+    var wa = document.getElementById('waFloat');
+    if (wa) wa.href = 'https://wa.me/' + WA_NUMERO + '?text=' + encodeURIComponent(WA_MENSAJE);
+  })();
+</script>
+
+<script>
+/* ============================================================
+   ScrollHero — secuencia de fotogramas en <canvas>.
+   Los fotogramas se mantienen COMPRIMIDOS en memoria (pesan poco)
+   y se DECODIFICAN bajo demanda solo el actual + vecinos, con una
+   caché LRU pequeña. RAM usada ~50 MB en vez de ~900 MB, sin video:
+   nítido y ligero en cualquier dispositivo.
+   ============================================================ */
+class ScrollHero {
+  constructor(opts){
+    this.track = document.getElementById('scrollHero');
+    this.canvas = document.getElementById('canvas');
+    this.ctx = this.canvas.getContext('2d', {alpha:false});
+    this.ruta = opts.ruta;     // 'frames/f_'
+    this.pad = opts.pad;       // 3
+    this.ext = opts.ext;       // '.webp'
+    this.total = 0;
+
+    this.blobs = [];           // Blob comprimido por fotograma (ligero)
+    this.cache = new Map();    // índice -> ImageBitmap decodificado (LRU)
+    this.cacheMax = 12;        // ~12 frames decodificados a la vez (~70 MB máx)
+    this.pend = new Set();     // índices decodificándose
+    this.deseado = 0;          // fotograma que queremos mostrar ahora
+    this.dibujado = -1;
+
+    this.reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.beats = [...document.querySelectorAll('.beat')].map(el => ({el, a:parseFloat(el.dataset.a), b:parseFloat(el.dataset.b)}));
+    this.kmh = document.getElementById('kmh');
+    this.marcha = document.getElementById('marcha');
+    this.progreso = document.getElementById('progreso');
+    this.cue = document.querySelector('.cue');
+
+    this.redimensionar();
+    addEventListener('resize', () => { this.redimensionar(); this.pintar(this.dibujado, true); }, {passive:true});
+
+    this.iniciar(opts.manifest);
+  }
+
+  nombre(i){ return this.ruta + String(i+1).padStart(this.pad,'0') + this.ext; }
+
+  async iniciar(manifest){
+    // el manifest indica cuántos fotogramas hay (robusto ante cualquier conteo)
+    try {
+      const m = await fetch(manifest, {cache:'no-store'}).then(r => r.json());
+      this.total = m.total;
+    } catch(e){
+      // si no hay manifest, descubrir sondeando
+      this.total = await this.descubrir();
+    }
+    this.precargar();
+  }
+
+  async descubrir(){
+    let n = 0;
+    while (n < 1000){
+      const ok = await fetch(this.nombre(n), {method:'HEAD'}).then(r => r.ok).catch(() => false);
+      if (!ok) break; n++;
+    }
+    return n;
+  }
+
+  precargar(){
+    const barra = document.getElementById('barraFill');
+    const pct = document.getElementById('loaderPct');
+    const loader = document.getElementById('loader');
+    let listos = 0;
+    this.blobs = new Array(this.total);
+
+    // descarga los blobs comprimidos (livianos). No los decodifica todavía.
+    const avanzar = () => {
+      listos++;
+      const p = Math.round(listos / this.total * 100);
+      barra.style.width = p + '%';
+      pct.textContent = 'CARGANDO · ' + p + '%';
+      if (listos === this.total){
+        loader.classList.add('oculto');
+        this.arrancar();
+      }
+    };
+    for (let i=0;i<this.total;i++){
+      fetch(this.nombre(i)).then(r => r.blob()).then(b => {
+        this.blobs[i] = b;
+        if (i === 0) this.mostrar(0);   // primer frame a la vista cuanto antes
+        avanzar();
+      }).catch(avanzar);
+    }
+  }
+
+  redimensionar(){
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    this.canvas.width = Math.round(innerWidth * dpr);
+    this.canvas.height = Math.round(innerHeight * dpr);
+    this.ctx.imageSmoothingEnabled = true;
+    this.ctx.imageSmoothingQuality = 'high';
+  }
+
+  async decodificar(i){
+    if (i < 0 || i >= this.total) return;
+    if (this.cache.has(i) || this.pend.has(i) || !this.blobs[i]) return;
+    this.pend.add(i);
+    try {
+      const bmp = await createImageBitmap(this.blobs[i]);
+      this.pend.delete(i);
+      this.cache.set(i, bmp);
+      this.podarCache();
+      if (i === this.deseado) this.pintar(i);   // era justo el que esperábamos
+    } catch(e){
+      this.pend.delete(i);
+    }
+  }
+
+  podarCache(){
+    // Map conserva orden de inserción; elimina los más antiguos, salvo vecinos del deseado
+    while (this.cache.size > this.cacheMax){
+      let quitar = null;
+      for (const k of this.cache.keys()){
+        if (Math.abs(k - this.deseado) > 3){ quitar = k; break; }
+      }
+      if (quitar === null) break;
+      const bmp = this.cache.get(quitar);
+      if (bmp.close) bmp.close();
+      this.cache.delete(quitar);
+    }
+  }
+
+  cercanoEnCache(i){
+    let mejor = -1, dist = Infinity;
+    for (const k of this.cache.keys()){
+      const d = Math.abs(k - i);
+      if (d < dist){ dist = d; mejor = k; }
+    }
+    return mejor;
+  }
+
+  mostrar(i){
+    i = Math.max(0, Math.min(this.total - 1, i));
+    this.deseado = i;
+    if (this.cache.has(i)){
+      this.pintar(i);
+    } else {
+      const cerca = this.cercanoEnCache(i);
+      if (cerca >= 0) this.pintar(cerca);   // muestra el más cercano mientras decodifica
+      this.decodificar(i);
+    }
+    // prefetch de vecinos para un scrub fluido en ambas direcciones
+    this.decodificar(i + 1);
+    this.decodificar(i - 1);
+    this.decodificar(i + 2);
+    this.decodificar(i - 2);
+  }
+
+  pintar(i, forzar){
+    if (i < 0) return;
+    if (i === this.dibujado && !forzar) return;
+    const img = this.cache.get(i);
+    if (!img) return;
+    this.dibujado = i;
+    const cw = this.canvas.width, ch = this.canvas.height;
+    const iw = img.width, ih = img.height;
+    const escala = Math.max(cw/iw, ch/ih);
+    const w = iw*escala, h = ih*escala;
+    this.ctx.fillStyle = '#08070A';
+    this.ctx.fillRect(0,0,cw,ch);
+    this.ctx.drawImage(img, (cw-w)/2, (ch-h)/2, w, h);
+  }
+
+  get p(){
+    const total = this.track.offsetHeight - innerHeight;
+    return Math.max(0, Math.min(1, scrollY / total));
+  }
+
+  velocidad(p){
+    const pico = 212;
+    if (p < .45){ const t = p/.45; return Math.round(pico*(1 - Math.pow(1-t,2.6))); }
+    if (p < .8) return pico + Math.round(Math.sin((p-.45)*18)*4);
+    const t = (p-.8)/.2; return Math.round(pico - t*46);
+  }
+  marchaDe(v){ if(v<5)return'N';if(v<60)return'2';if(v<105)return'3';if(v<145)return'4';if(v<180)return'5';if(v<205)return'6';return'7'; }
+
+  actualizarUI(p){
+    for (const bt of this.beats){
+      const t = (p - bt.a)/(bt.b - bt.a);
+      if (t < 0 || t > 1){ bt.el.style.opacity = 0; continue; }
+      const oIn = Math.min(1, t/.22), oOut = Math.min(1, (1-t)/.22);
+      bt.el.style.opacity = Math.min(oIn, oOut);
+      bt.el.style.transform = `translateY(calc(-50% + ${(1-oIn)*30 - (1-oOut)*30}px))`;
+    }
+    const v = this.velocidad(p);
+    this.kmh.textContent = String(v).padStart(3,'0');
+    this.marcha.textContent = this.marchaDe(v);
+    this.progreso.style.width = (p*100) + '%';
+    this.cue.style.opacity = p < .03 ? '' : 0;
+    if (p >= .03) this.cue.style.animation = 'none';
+  }
+
+  arrancar(){
+    if (this.reduced){ this.mostrar(0); this.actualizarUI(0); return; }
+    let suave = 0;
+    const loop = () => {
+      const p = this.p;
+      this.actualizarUI(p);
+      const objetivo = p * (this.total - 1);
+      suave += (objetivo - suave) * .2;
+      this.mostrar(Math.round(suave));
+      requestAnimationFrame(loop);
+    };
+    loop();
+  }
+}
+
+window.__hero = new ScrollHero({ ruta:'frames/f_', pad:3, ext:'.webp', manifest:'frames/manifest.json' });
+</script>
+
+</body>
+</html>
